@@ -4,14 +4,12 @@ const logger = require('./modules/logging/logger');
 const { Worker } = require('./modules/worker/worker');
 const { CleanupWorker } = require('./modules/cleanup/cleanupWorker');
 const db = require('./db/sqlServer');
-const { cleanupRenderDirsOnStartup } = require('./config/paths');
 
 const app = createApp();
 const worker = new Worker();
 const cleanupWorker = new CleanupWorker();
-const server = app.listen(config.app.port, async () => {
+const server = app.listen(config.app.port, () => {
   logger.app('info', 'reportv2 server started', { port: config.app.port, workerEnabled: config.worker.enabled });
-  await cleanupRenderDirsOnStartup();
   cleanupWorker.start();
   if (config.worker.enabled) worker.start();
 });

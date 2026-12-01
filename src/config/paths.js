@@ -21,6 +21,17 @@ function ensureAppDirs() {
   ].forEach(ensureDir);
 }
 
+function hasLiveRenderOwner(entry) {
+  const match = /-pid-(\d+)-[a-zA-Z0-9]+$/.exec(entry);
+  if (!match) return false;
+  try {
+    process.kill(Number(match[1]), 0);
+    return true;
+  } catch (err) {
+    return err.code !== 'ESRCH';
+  }
+}
+
 async function cleanupStaleRenderDirs(maxAgeMs = config.cleanup.tmpStaleSeconds * 1000) {
   for (const sub of TMP_RENDER_SUBDIRS) {
     const parent = path.join(config.paths.tmpDir, sub);
@@ -36,7 +47,7 @@ async function cleanupStaleRenderDirs(maxAgeMs = config.cleanup.tmpStaleSeconds 
       const fullPath = path.join(parent, entry);
       try {
         const stat = await fs.promises.stat(fullPath);
-        if (stat.isDirectory() && stat.mtimeMs < cutoff) {
+        if (stat.isDirectory() && stat.mtimeMs < cutoff && !hasLiveRenderOwner(entry)) {
           await fs.promises.rm(fullPath, { recursive: true, force: true });
           console.log('[paths] stale render dir removed', fullPath);
         }
@@ -136,32 +147,6 @@ async function cleanupOldLogFiles(maxAgeDays = config.cleanup.logRetentionDays) 
   return { removed, errors };
 }
 
-// Xóa toàn bộ khi startup — mọi thư mục còn sót là rác từ lần chạy trước
-async function cleanupRenderDirsOnStartup() {
-  for (const sub of TMP_RENDER_SUBDIRS) {
-    const parent = path.join(config.paths.tmpDir, sub);
-    if (!fs.existsSync(parent)) continue;
-    let entries;
-    try {
-      entries = await fs.promises.readdir(parent);
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      const fullPath = path.join(parent, entry);
-      try {
-        await fs.promises.rm(fullPath, { recursive: true, force: true });
-        console.log('[paths] startup render dir removed', fullPath);
-      } catch (err) {
-        console.warn('[paths] startup render dir cleanup failed', fullPath, err.message);
-      }
-    }
-  }
-  await cleanupStaleOutputFiles(0);
-  await cleanupOldLogFiles();
-  cleanupStateFiles();
-}
-
 function cleanupStateFiles() {
   try {
     const state = require('../modules/state/stateStore');
@@ -175,4 +160,4 @@ function cleanupStateFiles() {
   }
 }
 
-module.exports = { ensureDir, ensureAppDirs, cleanupRenderDirsOnStartup, cleanupStaleRenderDirs, cleanupOutputByDateRange, cleanupOldLogFiles, cleanupStateFiles };
+module.exports = { ensureDir, ensureAppDirs, cleanupStaleRenderDirs, cleanupOutputByDateRange, cleanupOldLogFiles, cleanupStateFiles };

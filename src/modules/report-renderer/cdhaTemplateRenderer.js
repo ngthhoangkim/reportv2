@@ -115,6 +115,13 @@ async function renderRecordDocx(record, templatePath, segmentIndex, workDir) {
   return out;
 }
 
+async function createWorkDir(subdir, fileNum, sessionId) {
+  const parent = path.join(config.paths.tmpDir, subdir);
+  ensureDir(parent);
+  const prefix = `${fileNum}_${sessionId || 'all'}-pid-${process.pid}-`;
+  return fs.promises.mkdtemp(path.join(parent, prefix));
+}
+
 async function cleanupWorkDir(workDir) {
   if (!workDir) return;
   try {
@@ -326,8 +333,7 @@ async function renderCdhaTemplatePdf({
   }
 
   const renderRecords = await resolveRenderRecords({ fileNum, sessionId, records });
-  const workDir = path.join(config.paths.tmpDir, 'cdha-render', `${fileNum}_${sessionId || 'all'}_${Date.now()}`);
-  ensureDir(workDir);
+  const workDir = await createWorkDir('cdha-render', fileNum, sessionId);
 
   try {
     const pathologyImagesByResultId = await collectPathologyImagesForRecords(renderRecords);
@@ -394,8 +400,7 @@ async function renderCdhaItemPdfs({ fileNum, sessionId, outputDir, records = nul
   }
 
   const renderRecords = await resolveRenderRecords({ fileNum, sessionId, records });
-  const workDir = path.join(config.paths.tmpDir, 'cdha-items', `${fileNum}_${sessionId || 'all'}_${Date.now()}`);
-  ensureDir(workDir);
+  const workDir = await createWorkDir('cdha-items', fileNum, sessionId);
   ensureDir(outputDir);
 
   try {
